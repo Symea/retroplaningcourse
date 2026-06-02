@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caisse à Savon — Mt. Chiliad · Rétroplanning</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0a0a0a;font-family:'Inter',sans-serif;color:#e0e0e0}
+  ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:#111}::-webkit-scrollbar-thumb{background:#f7801a;border-radius:3px}
+  .tr{transition:background .15s}.tr:hover{background:#181818!important}
+  .ph{transition:background .15s}.ph:hover{background:#1c1c1c!important}
+  .add-ph{transition:all .15s!important}.add-ph:hover{background:rgba(247,128,26,.18)!important;color:#f7801a!important;border-color:#f7801a55!important}
+  .delbtn{opacity:.25;transition:opacity .15s}.tr:hover .delbtn{opacity:1}
+  input,select{background:#0f0f0f!important;color:#e0e0e0!important;border:1px solid #252525!important;border-radius:4px!important;padding:10px 13px!important;font-family:'Inter',sans-serif!important;font-size:13px!important;width:100%!important;outline:none!important;transition:border-color .2s!important}
+  input:focus,select:focus{border-color:#f7801a!important}
+  select option{background:#1a1a1a;color:#e0e0e0}
+  .addtask-btn{transition:all .2s}
+  .addtask-btn:hover{background:rgba(247,128,26,.2)!important;border-color:#f7801a88!important}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {useState,useEffect,useCallback,useRef}=React;
+const KEY="chiliad-tasks-v2";
+const SN={todo:"inProgress",inProgress:"done",done:"todo"};
+const TC={Dossier:"#f7801a",Admin:"#78909c",Fuyo:"#f5c518",Inscription:"#2196f3",Logistique:"#9c27b0",Comm:"#00bcd4",Sécurité:"#4caf50",Event:"#e91e63",Course:"#e53935"};
+const TAGS=[
+  {v:"Admin",l:"🗂  Admin — Mairie"},
+  {v:"Fuyo",l:"🎬  Fuyo Vision"},
+  {v:"Comm",l:"📣  Communication / RS"},
+  {v:"Inscription",l:"🌐  Inscriptions"},
+  {v:"Logistique",l:"⚙️  Logistique / Mécanos"},
+  {v:"Sécurité",l:"🛡  EMS / Police / G6 / Pompiers"},
+  {v:"Dossier",l:"📁  Dossier / Documents"},
+  {v:"Event",l:"🎉  Événement / Stands"},
+  {v:"Course",l:"🏁  Course"},
+];
+const PHASES=[
+  {id:"j10",day:"J–10",label:"AUJOURD'HUI",color:"#f7801a",icon:"📁",title:"FINALISATION & LANCEMENT",tasks:[
+    {id:"t01",text:"Finaliser le dossier de présentation",tag:"Dossier"},
+    {id:"t02",text:"Valider avec la Mairie de San Andreas",tag:"Admin"},
+    {id:"t03",text:"Envoyer le brief à Fuyo Vision",tag:"Fuyo"},
+    {id:"t04",text:"Site d'inscription — vérification finale",tag:"Inscription",init:"done"},
+    {id:"t05",text:"Contacter EMS / Police / Pompiers / G6",tag:"Logistique"},
+    {id:"t06",text:"Contacter les stands nourriture",tag:"Logistique"},
+  ]},
+  {id:"j9",day:"J–9",label:"",color:"#f5c518",icon:"🎬",title:"FUYO VISION — DÉMARRAGE PRODUCTION",tasks:[
+    {id:"t07",text:"Validation brief créatif Fuyo Vision",tag:"Fuyo"},
+    {id:"t08",text:"Storyboard + script du trailer validé",tag:"Fuyo"},
+    {id:"t09",text:"Début tournage / captures in-game",tag:"Fuyo"},
+    {id:"t10",text:"Validation du communiqué de presse",tag:"Comm"},
+    {id:"t11",text:"Confirmation écrite des partenaires",tag:"Logistique"},
+  ]},
+  {id:"j8",day:"J–8",label:"",color:"#f5c518",icon:"🎞️",title:"FUYO VISION — TOURNAGE & MONTAGE",tasks:[
+    {id:"t12",text:"Tournage in-game (scènes descente + ambiance)",tag:"Fuyo"},
+    {id:"t13",text:"Rough-cut du trailer monté",tag:"Fuyo"},
+    {id:"t14",text:"Test complet du formulaire d'inscription",tag:"Inscription"},
+    {id:"t15",text:"Créer les visuels RS (affiche + bannière)",tag:"Comm"},
+  ]},
+  {id:"j7",day:"J–7",label:"",color:"#00bcd4",icon:"📣",title:"ANNONCE OFFICIELLE + OUVERTURE INSCRIPTIONS",tasks:[
+    {id:"t16",text:"Publication annonce officielle réseaux sociaux",tag:"Comm"},
+    {id:"t17",text:"Diffusion du communiqué de presse",tag:"Comm"},
+    {id:"t18",text:"Ouverture des inscriptions (lien symea)",tag:"Inscription"},
+    {id:"t19",text:"Livraison trailer validé — Fuyo Vision",tag:"Fuyo"},
+  ]},
+  {id:"j6",day:"J–6",label:"",color:"#00bcd4",icon:"🎥",title:"PUBLICATION TRAILER + RELANCE COMM",tasks:[
+    {id:"t20",text:"Mise en ligne du trailer Fuyo Vision",tag:"Fuyo"},
+    {id:"t21",text:"Posts RS avec trailer + lien inscription",tag:"Comm"},
+    {id:"t22",text:"Article / communiqué étendu médias RP",tag:"Comm"},
+    {id:"t23",text:"Suivi Google Sheet inscriptions",tag:"Inscription"},
+  ]},
+  {id:"j5",day:"J–5",label:"",color:"#ab47bc",icon:"⚙️",title:"LOGISTIQUE — PRÉPARATION TERRAIN",tasks:[
+    {id:"t24",text:"Reconnaissance du parcours Mt. Chiliad",tag:"Logistique",init:"done"},
+    {id:"t25",text:"Balisage du tracé de descente",tag:"Logistique",init:"done"},
+    {id:"t26",text:"Plan définitif du village d'arrivée",tag:"Logistique"},
+    {id:"t27",text:"Confirmation stands nourriture + mécanos",tag:"Logistique"},
+    {id:"t28",text:"Rappel inscriptions sur les RS",tag:"Comm"},
+  ]},
+  {id:"j4",day:"J–4",label:"",color:"#ab47bc",icon:"📋",title:"CLÔTURE INSCRIPTIONS & ORGANISATION",tasks:[
+    {id:"t29",text:"Clôture des inscriptions",tag:"Inscription"},
+    {id:"t30",text:"Liste définitive 10 participants + ordre de passage",tag:"Admin"},
+    {id:"t31",text:"Préparation des 10 véhicules Ponto (mécanos)",tag:"Logistique"},
+    {id:"t32",text:"Organisation podium + récompenses",tag:"Logistique"},
+    {id:"t33",text:"Annonce de l'ordre de passage sur RS",tag:"Comm"},
+  ]},
+  {id:"j3",day:"J–3",label:"",color:"#ab47bc",icon:"🧑‍💼",title:"BRIEFING ÉQUIPES ORGANISATRICES",tasks:[
+    {id:"t34",text:"Briefing EMS / Pompiers / Police / G6",tag:"Sécurité"},
+    {id:"t35",text:"Répartition des postes et zones de sécurité",tag:"Sécurité"},
+    {id:"t36",text:"Validation système de chronométrage",tag:"Logistique"},
+    {id:"t37",text:"Rappel RS — compte à rebours J-3 🔥",tag:"Comm"},
+    {id:"t38",text:"Vérification finale des obstacles sur le parcours",tag:"Logistique"},
+  ]},
+  {id:"j2",day:"J–2",label:"",color:"#ef5350",icon:"📨",title:"CONVOCATIONS & VEILLE",tasks:[
+    {id:"t39",text:"Mise en place parkings / zones spectateurs",tag:"Logistique"},
+    {id:"t40",text:"Envoi convocations aux 10 participants",tag:"Admin"},
+    {id:"t41",text:"Post RS compte à rebours J-2 🔥",tag:"Comm"},
+  ]},
+  {id:"j1",day:"J–1",label:"",color:"#ef5350",icon:"🔧",title:"BRIEFING FINAL & DERNIERS PRÉPARATIFS",tasks:[
+    {id:"t42",text:"Vérification finale des 10 Ponto",tag:"Logistique"},
+    {id:"t43",text:"Test chronomètre + test départ Mt. Chiliad",tag:"Logistique"},
+    {id:"t44",text:"Briefing final des participants",tag:"Admin"},
+    {id:"t45",text:"Positionnement équipes (EMS, Police, Pompiers, G6)",tag:"Sécurité"},
+    {id:"t46",text:"Dernière annonce RS — Demain c'est le jour ! 🔥",tag:"Comm"},
+  ]},
+  {id:"j0",day:"JOUR J",label:"🏁 COURSE",color:"#e53935",icon:"🏁",title:"EVENT DAY — COURSE",tasks:[
+    {id:"t47",text:"Installation complète du village d'arrivée",tag:"Logistique",note:"déplacé au Jour J"},
+    {id:"t48",text:"Ouverture village + accueil spectateurs",tag:"Event"},
+    {id:"t49",text:"Vérification technique des 10 Ponto",tag:"Logistique"},
+    {id:"t50",text:"Montée Mt. Chiliad → briefing participants",tag:"Event"},
+    {id:"t51",text:"DÉPART — 10 runs chrono un par un",tag:"Course"},
+    {id:"t52",text:"Affichage classement en temps réel",tag:"Course"},
+    {id:"t53",text:"Couverture Presse & Médias — Fuyo Vision",tag:"Fuyo"},
+    {id:"t54",text:"Cérémonie podium + remise des récompenses 🏆",tag:"Event"},
+  ]},
+];
+
+function getInit(){const s={};PHASES.forEach(p=>p.tasks.forEach(t=>{s[t.id]=t.init||"todo";}));return s;}
+
+// --- Stockage localStorage (version fichier standalone) ---
+const store={
+  get:k=>{try{const v=localStorage.getItem(k);return v?{value:v}:null;}catch{return null;}},
+  set:(k,v)=>{try{localStorage.setItem(k,v);}catch{}},
+};
+
+function Dot({status,onClick}){
+  const col={todo:"#3a3a3a",inProgress:"#f7801a",done:"#4caf50"}[status];
+  return React.createElement("div",{
+    onClick:e=>{e.stopPropagation();onClick();},
+    style:{width:22,height:22,borderRadius:"50%",border:`2px solid ${col}`,background:status==="todo"?"transparent":col,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:11,color:"#fff",fontWeight:900,cursor:"pointer",userSelect:"none",transition:"all .2s"}
+  },status==="done"?"✓":status==="inProgress"?"●":"");
+}
+
+function TaskRow({task,status,onCycle,onDelete,isLast}){
+  const bgM={todo:"transparent",inProgress:"rgba(247,128,26,.04)",done:"rgba(76,175,80,.04)"};
+  const tc=TC[task.tag]||"#78909c";
+  return React.createElement("div",{
+    className:"tr",onClick:onCycle,
+    style:{display:"flex",alignItems:"center",gap:10,padding:"10px 14px 10px 20px",borderBottom:isLast?"none":"1px solid #1a1a1a",background:bgM[status],cursor:"pointer",userSelect:"none"}
+  },
+    React.createElement(Dot,{status,onClick:onCycle}),
+    React.createElement("span",{style:{flex:1,fontSize:13,fontWeight:500,color:status==="done"?"#444":"#ccc",textDecoration:status==="done"?"line-through":"none"}},
+      task.text,
+      task.note?React.createElement("span",{style:{fontSize:10,color:"#f5c51866",marginLeft:8,fontStyle:"italic"}},`(${task.note})`):null
+    ),
+    task.isCustom?React.createElement("span",{style:{fontSize:9,color:"#f7801a66",letterSpacing:1,marginRight:2,flexShrink:0,fontWeight:700}},"✏"):null,
+    React.createElement("span",{style:{fontSize:9,fontWeight:700,letterSpacing:1,color:tc,background:`${tc}22`,padding:"2px 8px",borderRadius:2,flexShrink:0}},task.tag),
+    task.isCustom
+      ?React.createElement("button",{
+          className:"delbtn",onClick:e=>{e.stopPropagation();onDelete&&onDelete(task.id);},
+          title:"Supprimer cette tâche",
+          style:{background:"rgba(239,83,80,.12)",border:"1px solid rgba(239,83,80,.3)",color:"#ef9a9a",borderRadius:3,width:22,height:22,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer",fontSize:13,fontWeight:900,lineHeight:1}
+        },"×")
+      :React.createElement("div",{style:{width:22,flexShrink:0}})
+  );
+}
+
+function Phase({phase,customTasks,statuses,filter,onCycle,onDelete,onAdd}){
+  const [open,setOpen]=useState(true);
+  const all=[...phase.tasks,...customTasks.filter(t=>t.phaseId===phase.id).map(t=>({...t,isCustom:true}))];
+  const filtered=filter==="all"?all:all.filter(t=>statuses[t.id]===filter);
+  const dN=all.filter(t=>statuses[t.id]==="done").length;
+  const tot=all.length;
+  const pct=tot>0?Math.round(dN/tot*100):0;
+  const allDone=dN===tot&&tot>0;
+  if(filtered.length===0&&filter!=="all")return null;
+  return React.createElement("div",{style:{marginBottom:6}},
+    React.createElement("div",{
+      className:"ph",onClick:()=>setOpen(o=>!o),
+      style:{display:"flex",alignItems:"center",gap:10,background:"#161616",borderLeft:`4px solid ${phase.color}`,padding:"11px 14px",cursor:"pointer",userSelect:"none",borderRadius:"0 4px 0 0"}
+    },
+      React.createElement("span",{style:{fontWeight:900,fontSize:18,color:allDone?"#4caf50":phase.color,minWidth:58,letterSpacing:-.5}},phase.day),
+      phase.label?React.createElement("span",{style:{fontSize:9,letterSpacing:2,color:phase.color,background:`${phase.color}22`,padding:"2px 8px",borderRadius:2,fontWeight:800,flexShrink:0}},phase.label):null,
+      React.createElement("span",{style:{fontSize:12,fontWeight:700,color:"#bbb",flex:1}},`${phase.icon}  ${phase.title}`),
+      React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8,flexShrink:0}},
+        React.createElement("div",{style:{width:60,height:4,background:"#2a2a2a",borderRadius:2,overflow:"hidden"}},
+          React.createElement("div",{style:{height:"100%",width:`${pct}%`,background:allDone?"#4caf50":`linear-gradient(90deg,${phase.color},${phase.color}cc)`,borderRadius:2,transition:"width .4s"}})
+        ),
+        React.createElement("span",{style:{fontSize:11,fontWeight:800,color:allDone?"#4caf50":"#666",minWidth:28}},`${dN}/${tot}`),
+        React.createElement("button",{
+          className:"add-ph",
+          onClick:e=>{e.stopPropagation();onAdd(phase.id);},
+          title:`Ajouter une tâche à ${phase.day}`,
+          style:{background:"rgba(255,255,255,.04)",border:"1px solid #2a2a2a",color:"#555",borderRadius:3,width:26,height:26,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16,fontWeight:900,flexShrink:0,lineHeight:1}
+        },"+"),
+        React.createElement("span",{style:{color:"#444",fontSize:11,minWidth:10}},open?"▼":"▶")
+      )
+    ),
+    open?React.createElement("div",{style:{background:"#0f0f0f",borderLeft:`2px solid ${phase.color}33`,marginLeft:4,borderRadius:"0 0 4px 0"}},
+      filtered.length>0
+        ?filtered.map((task,i)=>React.createElement(TaskRow,{key:task.id,task,status:statuses[task.id]||"todo",onCycle:()=>onCycle(task.id),onDelete:task.isCustom?()=>onDelete(task.id):null,isLast:i===filtered.length-1}))
+        :React.createElement("div",{style:{padding:"14px 20px",fontSize:12,color:"#333",fontStyle:"italic"}},"Aucune tâche pour ce filtre.")
+    ):null
+  );
+}
+
+function Modal({onAdd,onClose,defaultPhaseId}){
+  const [text,setText]=useState("");
+  const [phaseId,setPhaseId]=useState(defaultPhaseId||"j10");
+  const [tag,setTag]=useState("Logistique");
+  const [note,setNote]=useState("");
+  const inputRef=useRef(null);
+  useEffect(()=>{
+    setTimeout(()=>inputRef.current&&inputRef.current.focus(),50);
+    const onKey=e=>{if(e.key==="Escape")onClose();};
+    document.addEventListener("keydown",onKey);
+    return()=>document.removeEventListener("keydown",onKey);
+  },[]);
+  const submit=()=>{if(!text.trim())return;onAdd({text:text.trim(),phaseId,tag,note:note.trim()});onClose();};
+  const fS={background:"#0f0f0f",color:"#e0e0e0",border:"1px solid #252525",borderRadius:4,padding:"10px 13px",fontSize:13,width:"100%",outline:"none",fontFamily:"Inter,sans-serif"};
+  return React.createElement("div",{
+    onClick:e=>{if(e.target===e.currentTarget)onClose();},
+    style:{position:"fixed",inset:0,background:"rgba(0,0,0,.9)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:16}
+  },
+    React.createElement("div",{style:{background:"#141414",border:"1px solid #252525",borderRadius:10,width:"100%",maxWidth:500,boxShadow:"0 30px 80px rgba(0,0,0,.95)"}},
+      React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"18px 22px",borderBottom:"1px solid #1e1e1e"}},
+        React.createElement("div",null,
+          React.createElement("div",{style:{fontSize:16,fontWeight:800,color:"#fff",marginBottom:3}},"➕  Nouvelle tâche"),
+          React.createElement("div",{style:{fontSize:9,color:"#555",letterSpacing:3}},"CAISSE À SAVON — MT. CHILIAD")
+        ),
+        React.createElement("button",{onClick:onClose,style:{background:"transparent",border:"1px solid #2a2a2a",color:"#666",borderRadius:4,width:30,height:30,cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900}},"×")
+      ),
+      React.createElement("div",{style:{padding:"22px"}},
+        React.createElement("div",{style:{marginBottom:16}},
+          React.createElement("label",{style:{display:"block",fontSize:10,color:"#888",letterSpacing:2,marginBottom:8,fontWeight:700}},"NOM DE LA TÂCHE *"),
+          React.createElement("input",{ref:inputRef,type:"text",value:text,onChange:e=>setText(e.target.value),onKeyDown:e=>{if(e.key==="Enter")submit();},placeholder:"Ex : Réserver la sono du village...",style:fS})
+        ),
+        React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:16}},
+          React.createElement("div",null,
+            React.createElement("label",{style:{display:"block",fontSize:10,color:"#888",letterSpacing:2,marginBottom:8,fontWeight:700}},"PHASE / JOUR"),
+            React.createElement("select",{value:phaseId,onChange:e=>setPhaseId(e.target.value),style:{...fS,cursor:"pointer"}},
+              PHASES.map(p=>React.createElement("option",{key:p.id,value:p.id},`${p.day} — ${p.title}`))
+            )
+          ),
+          React.createElement("div",null,
+            React.createElement("label",{style:{display:"block",fontSize:10,color:"#888",letterSpacing:2,marginBottom:8,fontWeight:700}},"ACTEUR / CATÉGORIE"),
+            React.createElement("select",{value:tag,onChange:e=>setTag(e.target.value),style:{...fS,cursor:"pointer"}},
+              TAGS.map(t=>React.createElement("option",{key:t.v,value:t.v},t.l))
+            )
+          )
+        ),
+        React.createElement("div",null,
+          React.createElement("label",{style:{display:"block",fontSize:10,color:"#888",letterSpacing:2,marginBottom:8,fontWeight:700}},"NOTE (OPTIONNEL)"),
+          React.createElement("input",{type:"text",value:note,onChange:e=>setNote(e.target.value),placeholder:"Informations complémentaires...",style:fS})
+        )
+      ),
+      React.createElement("div",{style:{margin:"0 22px 16px",padding:"10px 14px",background:"rgba(255,255,255,.03)",borderRadius:6,border:"1px solid #1e1e1e",display:"flex",alignItems:"center",gap:10}},
+        React.createElement("span",{style:{fontSize:10,color:"#555",letterSpacing:2}},"APERÇU :"),
+        text.trim()
+          ?React.createElement("span",{style:{flex:1,fontSize:13,color:"#ccc"}},text.trim())
+          :React.createElement("span",{style:{flex:1,fontSize:12,color:"#333",fontStyle:"italic"}},"Nom de la tâche..."),
+        React.createElement("span",{style:{fontSize:9,fontWeight:700,letterSpacing:1,color:TC[tag]||"#78909c",background:`${TC[tag]||"#78909c"}22`,padding:"2px 8px",borderRadius:2,flexShrink:0}},tag)
+      ),
+      React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",gap:10,padding:"14px 22px",borderTop:"1px solid #1e1e1e"}},
+        React.createElement("button",{onClick:onClose,style:{background:"transparent",border:"1px solid #2a2a2a",color:"#888",borderRadius:5,padding:"9px 20px",fontSize:11,fontWeight:800,cursor:"pointer",letterSpacing:2}},"ANNULER"),
+        React.createElement("button",{
+          onClick:submit,disabled:!text.trim(),
+          style:{background:text.trim()?"#f7801a":"#1e1e1e",color:text.trim()?"#000":"#444",border:"none",borderRadius:5,padding:"9px 22px",fontSize:11,fontWeight:800,cursor:text.trim()?"pointer":"not-allowed",letterSpacing:2,transition:"all .2s"}
+        },"✓  AJOUTER")
+      )
+    )
+  );
+}
+
+function App(){
+  const [data,setData]=useState(null);
+  const [filter,setFilter]=useState("all");
+  const [modal,setModal]=useState(null);
+  const [saving,setSaving]=useState(false);
+
+  useEffect(()=>{
+    try{
+      const r=store.get(KEY);
+      if(r){
+        const p=JSON.parse(r.value);
+        if(p&&p.statuses)setData({statuses:p.statuses,custom:p.custom||[]});
+        else setData({statuses:p||getInit(),custom:[]});
+      }else setData({statuses:getInit(),custom:[]});
+    }catch{setData({statuses:getInit(),custom:[]});}
+  },[]);
+
+  useEffect(()=>{
+    if(!data)return;
+    setSaving(true);
+    const t=setTimeout(()=>{
+      try{store.set(KEY,JSON.stringify(data));}catch{}
+      setSaving(false);
+    },500);
+    return()=>clearTimeout(t);
+  },[data]);
+
+  const cycleStatus=useCallback(id=>{
+    setData(p=>({...p,statuses:{...p.statuses,[id]:SN[p.statuses[id]||"todo"]}}));
+  },[]);
+
+  const addTask=useCallback(({text,phaseId,tag,note})=>{
+    const id="c"+Date.now();
+    setData(p=>({...p,statuses:{...p.statuses,[id]:"todo"},custom:[...(p.custom||[]),{id,text,phaseId,tag,note}]}));
+  },[]);
+
+  const deleteTask=useCallback(id=>{
+    setData(p=>{const{[id]:_,...rest}=p.statuses;return{...p,statuses:rest,custom:(p.custom||[]).filter(t=>t.id!==id)};});
+  },[]);
+
+  const reset=()=>{if(confirm("Réinitialiser tout l'avancement et les tâches personnalisées ?"))setData({statuses:getInit(),custom:[]});};
+
+  if(!data)return React.createElement("div",{style:{background:"#0a0a0a",height:"100vh",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"Inter,sans-serif",color:"#555",fontSize:13}},"Chargement…");
+
+  const allTs=[...PHASES.flatMap(p=>p.tasks),...(data.custom||[])];
+  const tot=allTs.length;
+  const dN=allTs.filter(t=>data.statuses[t.id]==="done").length;
+  const ipN=allTs.filter(t=>data.statuses[t.id]==="inProgress").length;
+  const todoN=tot-dN-ipN;
+  const pct=Math.round(dN/tot*100);
+  const customCount=(data.custom||[]).length;
+  const FLTRS=[{k:"all",l:"TOUTES",ac:"#f7801a"},{k:"todo",l:"À FAIRE",ac:"#555"},{k:"inProgress",l:"EN COURS",ac:"#f7801a"},{k:"done",l:"TERMINÉ",ac:"#4caf50"}];
+
+  return React.createElement("div",{style:{background:"#0a0a0a",minHeight:"100vh",paddingBottom:52}},
+    React.createElement("div",{style:{background:"linear-gradient(135deg,#0a0a0a,#1a0900)",borderBottom:"3px solid #f7801a",padding:"16px 20px",position:"sticky",top:0,zIndex:100,boxShadow:"0 4px 24px rgba(0,0,0,.7)"}},
+      React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:12}},
+        React.createElement("div",null,
+          React.createElement("div",{style:{fontSize:10,letterSpacing:3,color:"#f7801a55",marginBottom:2}},"MAIRIE DE SAN ANDREAS — MATH BATICORTE"),
+          React.createElement("div",{style:{fontSize:20,fontWeight:900,color:"#fff"}},
+            "🏁 CAISSE À SAVON ",React.createElement("span",{style:{color:"#f7801a"}},"MT. CHILIAD")
+          )
+        ),
+        React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
+          [{v:todoN,l:"À FAIRE",c:"#4a4a4a"},{v:ipN,l:"EN COURS",c:"#f7801a"},{v:dN,l:"TERMINÉ",c:"#4caf50"}]
+          .map(s=>React.createElement("div",{key:s.l,style:{background:"rgba(255,255,255,.03)",border:`1px solid ${s.c}44`,borderRadius:4,padding:"7px 12px",textAlign:"center",minWidth:60}},
+            React.createElement("div",{style:{fontSize:20,fontWeight:900,color:s.c,lineHeight:1}},s.v),
+            React.createElement("div",{style:{fontSize:8,letterSpacing:2,color:"#555",marginTop:2}},s.l)
+          ))
+        )
+      ),
+      React.createElement("div",{style:{marginBottom:12}},
+        React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:5}},
+          React.createElement("span",{style:{fontSize:9,letterSpacing:3,color:"#444"}},"PROGRESSION GLOBALE"),
+          React.createElement("span",{style:{fontSize:12,fontWeight:800,color:pct===100?"#4caf50":"#f7801a"}},`${pct}%`)
+        ),
+        React.createElement("div",{style:{height:5,background:"#1e1e1e",borderRadius:3,overflow:"hidden"}},
+          React.createElement("div",{style:{height:"100%",width:`${pct}%`,background:"linear-gradient(90deg,#f7801a,#f5c518)",borderRadius:3,transition:"width .5s ease"}})
+        )
+      ),
+      React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}},
+        FLTRS.map(f=>React.createElement("button",{key:f.k,onClick:()=>setFilter(f.k),style:{background:filter===f.k?(f.k==="done"?"#4caf50":f.k==="todo"?"#555":"#f7801a"):"rgba(255,255,255,.04)",color:filter===f.k?"#000":"#666",border:filter===f.k?"none":"1px solid #252525",borderRadius:3,padding:"5px 14px",fontSize:10,fontWeight:800,letterSpacing:2,cursor:"pointer"}},f.l)),
+        React.createElement("button",{className:"addtask-btn",onClick:()=>setModal("j10"),style:{background:"rgba(247,128,26,.1)",border:"1px solid #f7801a44",color:"#f7801a",borderRadius:3,padding:"5px 16px",fontSize:10,fontWeight:800,letterSpacing:2,cursor:"pointer"}},"＋  AJOUTER UNE TÂCHE"),
+        customCount>0?React.createElement("span",{style:{fontSize:9,color:"#f7801a88",letterSpacing:1,fontWeight:700}},`✏ ${customCount} tâche${customCount>1?"s":""} ajoutée${customCount>1?"s":""}`):null,
+        React.createElement("button",{onClick:reset,style:{marginLeft:"auto",background:"rgba(255,255,255,.03)",color:"#444",border:"1px solid #1e1e1e",borderRadius:3,padding:"5px 12px",fontSize:9,letterSpacing:2,fontWeight:700,cursor:"pointer"}},"⟳ RESET"),
+        saving?React.createElement("span",{style:{fontSize:9,color:"#555"}},"💾…"):null
+      )
+    ),
+    React.createElement("div",{style:{padding:"12px 12px 0"}},
+      PHASES.map(p=>React.createElement(Phase,{key:p.id,phase:p,customTasks:data.custom||[],statuses:data.statuses,filter,onCycle:cycleStatus,onDelete:deleteTask,onAdd:id=>setModal(id)}))
+    ),
+    modal?React.createElement(Modal,{onAdd:addTask,onClose:()=>setModal(null),defaultPhaseId:modal}):null,
+    React.createElement("div",{style:{position:"fixed",bottom:0,left:0,right:0,background:"#141414",borderTop:"1px solid #1e1e1e",padding:"7px 16px",display:"flex",gap:16,alignItems:"center",flexWrap:"wrap",zIndex:100}},
+      React.createElement("span",{style:{fontSize:9,color:"#333",letterSpacing:2}},"STATUT :"),
+      [["todo","○ À faire","#3a3a3a"],["inProgress","● En cours","#f7801a"],["done","✓ Terminé","#4caf50"]]
+      .map(([k,l,c])=>React.createElement("div",{key:k,style:{display:"flex",alignItems:"center",gap:5}},
+        React.createElement("div",{style:{width:12,height:12,borderRadius:"50%",background:k==="todo"?"transparent":c,border:`2px solid ${c}`,flexShrink:0}}),
+        React.createElement("span",{style:{fontSize:10,color:"#666",fontWeight:600}},l)
+      )),
+      React.createElement("span",{style:{fontSize:9,color:"#2a2a2a",marginLeft:"auto"}},"Clic = changer statut  •  + = ajouter  •  × = supprimer une tâche perso")
+    )
+  );
+}
+
+ReactDOM.render(React.createElement(App),document.getElementById("root"));
+</script>
+</body>
+</html>
